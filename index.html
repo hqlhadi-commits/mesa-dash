@@ -20,6 +20,8 @@ body{font:16px/1.5 Nunito,system-ui,sans-serif;color:var(--cream);-webkit-user-s
 .chip{background:rgba(43,26,18,.8);border-radius:14px;padding:6px 12px;font:22px/1.15 'Lilita One',system-ui,sans-serif;white-space:nowrap}
 .chip small{font:700 12px/1 Nunito,sans-serif;opacity:.75;display:block}
 .coin{color:var(--sun)}
+.chip.pop{animation:pop .32s ease-out}
+@keyframes pop{40%{transform:scale(1.25);box-shadow:0 0 18px rgba(255,201,40,.8)}}
 .ib{pointer-events:auto;background:rgba(43,26,18,.8);color:var(--cream);border:0;border-radius:14px;min-height:44px;padding:0 14px;font:800 14px Nunito,sans-serif}
 #cam{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 58px);width:min(32vw,170px);aspect-ratio:3/4;border:3px solid var(--cream);border-radius:16px;overflow:hidden;background:#000;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 #cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -53,7 +55,7 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .ring i{display:block;height:100%;width:0;background:var(--teal);transition:width .1s linear}
 #cstat{font-weight:800;font-size:17px;min-height:52px}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){.ring i{transition:none}}
+@media (prefers-reduced-motion:reduce){.ring i{transition:none}.chip.pop{animation:none}}
 </style>
 </head>
 <body>
@@ -80,6 +82,7 @@ button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
     <ul>
       <li>Prop the phone up at about chest height and stand <b>1.5 to 2 m back</b>, so your shoulders and hips are in the picture.</li>
       <li>Step left or right to change lanes, jump to hop fences, squat to slide under beams.</li>
+      <li>If the runner reacts late or misses moves, pick <b>Small</b> above.</li>
       <li>After a crash, raise both hands above your head to run again.</li>
       <li>Touch: swipe left, right, up or down. Keyboard: arrow keys or WASD.</li>
     </ul>
@@ -205,8 +208,21 @@ function makeObstacle(type){const g=new THREE.Group();
   else{for(const [x,y,z] of [[-.4,.625,-.6],[.45,.625,-.6],[0,1.875,-.6],[-.4,.625,.65],[.45,.625,.65],[.05,1.875,.65]]){const c=new THREE.Mesh(crateG,crateMat);c.position.set(x,y,z);c.rotation.y=(Math.random()-.5)*.25;g.add(c)}}
   return g}
 const DEPTH={low:.3,high:.3,block:2.5};
-const coinG=new THREE.CylinderGeometry(.3,.3,.08,20);coinG.rotateX(Math.PI/2);
-const coinMat=M(0xffc928,{emissive:0x6b4a00});
+const coinG=new THREE.CylinderGeometry(.36,.36,.1,28);coinG.rotateX(Math.PI/2);
+const coinFace=texFrom(128,128,(g,w,h)=>{const r=g.createRadialGradient(w*.38,h*.35,4,w/2,h/2,w/2);r.addColorStop(0,'#fff8cc');r.addColorStop(.45,'#ffd23f');r.addColorStop(1,'#d18a00');g.fillStyle=r;g.fillRect(0,0,w,h);g.lineWidth=7;g.strokeStyle='#b87400';g.beginPath();g.arc(w/2,h/2,w/2-10,0,7);g.stroke();g.fillStyle='#fff1a8';g.lineWidth=3;g.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?15:34;g.lineTo(w/2+Math.cos(a)*rr,h/2+Math.sin(a)*rr)}g.closePath();g.fill();g.stroke()});
+const coinSide=new THREE.MeshPhongMaterial({color:0xe0a100,emissive:0x5a3a00,specular:0xffffff,shininess:120});
+const coinCap=new THREE.MeshPhongMaterial({map:coinFace,emissive:0x6b4a00,specular:0xfff3c0,shininess:110});
+const coinMats=[coinSide,coinCap,coinCap];
+const glowTex=texFrom(64,64,(g,w,h)=>{const r=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);r.addColorStop(0,'rgba(255,230,120,1)');r.addColorStop(.4,'rgba(255,200,60,.45)');r.addColorStop(1,'rgba(255,190,40,0)');g.fillStyle=r;g.fillRect(0,0,w,h)});
+const sparkTex=texFrom(64,64,(g,w,h)=>{const c=w/2;const r=g.createRadialGradient(c,c,0,c,c,c);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.22,'rgba(255,245,200,.85)');r.addColorStop(1,'rgba(255,220,120,0)');g.fillStyle=r;for(const [sx,sy] of [[1,.13],[.13,1]]){g.save();g.translate(c,c);g.scale(sx,sy);g.beginPath();g.arc(0,0,c,0,7);g.restore();g.fill()}g.beginPath();g.arc(c,c,c*.3,0,7);g.fill()});
+const glowMat=new THREE.SpriteMaterial({map:glowTex,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:.7});
+const sparkMat=new THREE.SpriteMaterial({map:sparkTex,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false});
+function makeCoin(){const g=new THREE.Group();const coin=new THREE.Mesh(coinG,coinMats);g.add(coin);const glow=new THREE.Sprite(glowMat);glow.scale.setScalar(1.6);glow.position.z=-.05;g.add(glow);const spark=new THREE.Sprite(sparkMat);spark.position.set(.2,.24,.12);g.add(spark);g.userData={coin,spark};return g}
+const parts=[];for(let i=0;i<40;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:sparkTex,color:0xffe58a,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));s.visible=false;scene.add(s);parts.push({s,life:0,v:new THREE.Vector3()})}
+let partI=0;
+function burst(p){for(let i=0;i<10;i++){const q=parts[partI++%parts.length];q.s.position.copy(p);q.s.visible=true;q.life=1;q.v.set((Math.random()-.5)*4.5,2+Math.random()*3.5,(Math.random()-.5)*2+1.5);q.s.scale.setScalar(.3+Math.random()*.35)}}
+const coinChip=document.querySelector('.chip.coin');
+function popCoin(){coinChip.classList.remove('pop');void coinChip.offsetWidth;coinChip.classList.add('pop')}
 
 /* ---------- game state ---------- */
 let phase='menu',mode=null;
@@ -214,7 +230,7 @@ const objs=[];
 let run=null,px=0,py=0,vy=0,shake=0,tumble=0,animT=0;
 function resetRun(){for(const o of objs)scene.remove(o.mesh);objs.length=0;run={lane:1,dist:0,coins:0,speed:10,toNext:0,dead:false,duckT:0,shown:-1};px=0;py=0;vy=0;tumble=0;player.rotation.set(0,0,0);rig.scale.set(1,1,1);updateHud(true)}
 function addObj(mesh,type,lane,z,extra={}){mesh.position.set(LANES[lane],extra.y||0,z);scene.add(mesh);objs.push({mesh,type,lane,z,depth:DEPTH[type]||0,...extra})}
-function addCoin(lane,z,y){addObj(new THREE.Mesh(coinG,coinMat),'coin',lane,z,{y})}
+function addCoin(lane,z,y){addObj(makeCoin(),'coin',lane,z,{y,ph:Math.random()*6.28})}
 function spawnRow(z){
   const level=Math.min(1,run.dist/1600);
   const count=Math.random()<(.5-level*.3)?1:2;
@@ -229,7 +245,7 @@ function maxSpeed(){return mode==='body'?18:26}
 /* ---------- controls ---------- */
 function setLane(l){if(phase==='run'&&!run.dead)run.lane=Math.max(0,Math.min(2,l))}
 function moveLane(d){if(phase==='run'&&!run.dead){const n=Math.max(0,Math.min(2,run.lane+d));if(n!==run.lane)sfx(520,.07,'triangle',.05);run.lane=n}}
-function jump(){if(phase!=='run'||run.dead)return;if(py<=.001){vy=9;run.duckT=0;sfx(380,.18,'square',.045,760)}}
+function jump(){if(phase!=='run'||run.dead)return;if(py<=.001){vy=10;run.duckT=0;sfx(380,.18,'square',.045,760)}}
 function duck(t=.7){if(phase!=='run'||run.dead)return;if(run.duckT<=0)sfx(300,.12,'triangle',.05,160);run.duckT=Math.max(run.duckT,t);if(py>.05)vy=Math.min(vy,-15)}
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();
   if(phase==='over'&&(k===' '||k==='enter')){e.preventDefault();restart();return}
@@ -265,7 +281,7 @@ $('#recalBtn').onclick=()=>{show('calib');beginCalib()};
 /* ---------- camera + pose ---------- */
 const video=$('#vid'),ov=$('#ov'),og=ov.getContext('2d');
 let stream=null,landmarker=null,wakeLock=null;
-const pose={seen:false,lastSeen:0,seenSince:0,fresh:true,cx:0,cy:0,fcy:0,sw:.2,cx0:.5,cy0:.4,sw0:.2,calibrated:false,zone:0,jumpLatch:false,lastJump:0,handsSince:0,action:'',samples:[],stableSince:0,lm:null};
+const pose={seen:false,lastSeen:0,seenSince:0,fresh:true,cx:0,cy:0,fcy:0,vx:0,vy:0,t:0,sw:.2,cx0:.5,cy0:.4,sw0:.2,calibrated:false,zone:0,jumpLatch:false,lastJump:0,handsSince:0,action:'',samples:[],stableSince:0,lm:null};
 async function keepAwake(){try{if('wakeLock' in navigator&&mode==='body')wakeLock=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode==='body')keepAwake()});
 function stopCamera(){if(stream){for(const t of stream.getTracks())t.stop();stream=null}video.srcObject=null;$('#cam').hidden=true;try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null}
@@ -274,7 +290,7 @@ async function startBody(){
   mode='body';show('calib');$('#cerr').hidden=true;$('#cBack').hidden=false;$('#ctitle').textContent='Getting ready';$('#cstat').textContent='Opening the camera…';$('#cbar').style.width='0';
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Object.assign(new Error('nomedia'),{name:'NoMedia'});
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:480},height:{ideal:360},frameRate:{ideal:30}},audio:false});
     video.srcObject=stream;await video.play().catch(()=>{});
   }catch(e){
     const n=e&&e.name;
@@ -295,16 +311,19 @@ async function startBody(){
 function fitCam(){if(video.videoWidth){$('#cam').style.aspectRatio=video.videoWidth+'/'+video.videoHeight}}
 function beginCalib(){phase='calib';cdToken++;pose.calibrated=false;pose.samples=[];pose.stableSince=0;$('#ctitle').textContent='Find your spot';$('#cstat').textContent='Step into view…';$('#cbar').style.width='0';msg('')}
 let lastDet=0,lastVT=-1;
-function detect(now){if(!landmarker||!stream||video.readyState<2)return;if(now-lastDet<40||video.currentTime===lastVT)return;lastDet=now;lastVT=video.currentTime;let res;try{res=landmarker.detectForVideo(video,now)}catch(e){return}handlePose(res&&res.landmarks&&res.landmarks[0],now)}
+function detect(now){if(!landmarker||!stream||video.readyState<2)return;if(video.currentTime===lastVT||now-lastDet<8)return;lastDet=now;lastVT=video.currentTime;let res;try{res=landmarker.detectForVideo(video,now)}catch(e){return}handlePose(res&&res.landmarks&&res.landmarks[0],now)}
 const vis=p=>p&&(p.visibility==null||p.visibility>.5);
 function handlePose(lm,now){
   const L=lm&&lm[11],R=lm&&lm[12];
-  if(!lm||!vis(L)||!vis(R)){if(pose.seen){pose.seen=false;pose.seenSince=0}pose.lm=null;pose.action='';drawOverlay();$('#act').textContent='Looking for you';if(phase==='calib'){$('#cstat').textContent='Step into view so your shoulders show…';pose.stableSince=0;$('#cbar').style.width='0'}return}
+  if(!lm||!vis(L)||!vis(R)){if(pose.seen){pose.seen=false;pose.seenSince=0}pose.lm=null;pose.fresh=true;pose.action='';drawOverlay();$('#act').textContent='Looking for you';if(phase==='calib'){$('#cstat').textContent='Step into view so your shoulders show…';pose.stableSince=0;$('#cbar').style.width='0'}return}
   if(!pose.seen){pose.seen=true;pose.seenSince=now}
   pose.lastSeen=now;pose.lm=lm;
   const lx=1-L.x,rx=1-R.x,cx=(lx+rx)/2,cy=(L.y+R.y)/2,sw=Math.max(.02,Math.abs(lx-rx));
-  if(pose.fresh){pose.cx=cx;pose.cy=cy;pose.fcy=cy;pose.sw=sw;pose.fresh=false}
-  pose.cx+=(cx-pose.cx)*.55;pose.cy+=(cy-pose.cy)*.5;pose.fcy+=(cy-pose.fcy)*.8;pose.sw+=(sw-pose.sw)*.2;
+  if(pose.fresh){pose.cx=cx;pose.cy=cy;pose.fcy=cy;pose.sw=sw;pose.vx=0;pose.vy=0;pose.t=now;pose.fresh=false}
+  const pdt=Math.max(.016,Math.min(.2,(now-pose.t)/1000));pose.t=now;
+  const ncx=pose.cx+(cx-pose.cx)*.8,ncy=pose.cy+(cy-pose.cy)*.85;
+  pose.vx+=((ncx-pose.cx)/pdt-pose.vx)*.6;pose.vy+=((ncy-pose.cy)/pdt-pose.vy)*.6;
+  pose.cx=ncx;pose.cy=ncy;pose.fcy=ncy;pose.sw+=(sw-pose.sw)*.2;
   const nose=lm[0],wl=lm[15],wr=lm[16];
   const hands=vis(wl)&&vis(wr)&&nose&&wl.y<nose.y&&wr.y<nose.y;
   pose.handsSince=hands?(pose.handsSince||now):0;
@@ -324,20 +343,23 @@ function calibrate(cx,cy,sw,lm,now){
   const prog=pose.stableSince?Math.min(1,(now-pose.stableSince)/1500):0;
   $('#cbar').style.width=(prog*100)+'%';$('#cstat').textContent=ok?'Hold still…':(hint==='Hold still…'?'Stand still for a moment…':hint);
   $('#act').textContent='Calibrating';
-  if(prog>=1){const n=pose.samples.length;pose.cx0=xs.reduce((a,b)=>a+b,0)/n;pose.cy0=ys.reduce((a,b)=>a+b,0)/n;pose.sw0=pose.samples.reduce((a,s)=>a+s.sw,0)/n;pose.cx=pose.cx0;pose.cy=pose.cy0;pose.fcy=pose.cy0;pose.zone=0;pose.calibrated=true;sfx(660,.15,'triangle',.05,990);
+  if(prog>=1){const n=pose.samples.length;pose.cx0=xs.reduce((a,b)=>a+b,0)/n;pose.cy0=ys.reduce((a,b)=>a+b,0)/n;pose.sw0=pose.samples.reduce((a,s)=>a+s.sw,0)/n;pose.cx=pose.cx0;pose.cy=pose.cy0;pose.fcy=pose.cy0;pose.vx=0;pose.vy=0;pose.zone=0;pose.calibrated=true;sfx(660,.15,'triangle',.05,990);
     show(null);$('#scoreBox').hidden=false;$('#menuBtn').hidden=false;if(!run||run.dead||run.dist===0)resetRun();countdown(3)}}
-function thresholds(){const k=sens,s=pose.sw0;return{lane:.62*k*s,jump:.22*k*s,jumpOff:.08*k*s,duck:.38*k*s}}
+function thresholds(){const k=sens,s=pose.sw0;return{lane:.42*k*s,jump:.15*k*s,jumpV:1.4*k*s,jumpOff:.06*k*s,duck:.26*k*s}}
 function interpret(now){
   const T=thresholds();
-  const dx=pose.cx-pose.cx0,dy=pose.cy-pose.cy0,jy=pose.fcy-pose.cy0;
-  let z=pose.zone;if(dx>T.lane)z=1;else if(dx<-T.lane)z=-1;else if(Math.abs(dx)<T.lane*.55)z=0;
+  const dx=pose.cx-pose.cx0,dy=pose.cy-pose.cy0;
+  // look ~100 ms ahead along the current motion so a step registers as it starts, not after it settles
+  const pdx=dx+Math.max(-T.lane,Math.min(T.lane,pose.vx*.1));
+  const up=-dy,pup=up+Math.max(0,-pose.vy*.08),pdn=dy+Math.max(0,pose.vy*.08);
+  let z=pose.zone;if(pdx>T.lane)z=1;else if(pdx<-T.lane)z=-1;else if(Math.abs(pdx)<T.lane*.5)z=0;
   if(z!==pose.zone){pose.zone=z;if(phase==='run'&&!run.dead){if(run.lane!==z+1)sfx(520,.07,'triangle',.05);setLane(z+1)}}
   else if(phase==='run'&&!run.dead&&run.lane!==z+1)setLane(z+1);
   let act='';
-  if(jy<-T.jump&&!pose.jumpLatch&&now-pose.lastJump>420){pose.jumpLatch=true;pose.lastJump=now;jump();act='Jump'}
-  if(jy>-T.jumpOff)pose.jumpLatch=false;
-  if(dy>T.duck&&!pose.jumpLatch){duck(.3);act='Duck'}
-  if(Math.abs(dy)<T.jumpOff&&!pose.jumpLatch){pose.cy0+=(pose.cy-pose.cy0)*.008;pose.sw0+=(pose.sw-pose.sw0)*.008}
+  if((up>T.jump||(pup>T.jump&&pose.vy<-T.jumpV))&&!pose.jumpLatch&&now-pose.lastJump>380){pose.jumpLatch=true;pose.lastJump=now;jump();act='Jump'}
+  if(up<T.jumpOff)pose.jumpLatch=false;
+  if(!pose.jumpLatch&&now-pose.lastJump>600&&(dy>T.duck||(pdn>T.duck&&pose.vy>T.jumpV))){duck(.25);act='Duck'}
+  if(Math.abs(dy)<T.jumpOff&&Math.abs(pose.vy)<T.jumpV*.3&&!pose.jumpLatch){pose.cy0+=(pose.cy-pose.cy0)*.008;pose.sw0+=(pose.sw-pose.sw0)*.008}
   pose.action=act||(pose.jumpLatch?'Jump':'');
   $('#act').textContent=['Left','Centre','Right'][z+1]+(pose.action?' · '+pose.action:'')}
 const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[24,26]];
@@ -375,13 +397,16 @@ function update(dt,now){
     updateHud()}
   const ducking=run&&run.duckT>0;
   for(let i=objs.length-1;i>=0;i--){const o=objs[i];o.z+=v*dt;o.mesh.position.z=o.z;
-    if(o.type==='coin'){o.mesh.rotation.y+=dt*4;if(!o.taken&&phase==='run'&&Math.abs(o.z)<.75&&Math.abs(px-LANES[o.lane])<.9&&Math.abs(py+.9-o.y)<1.05){o.taken=true;o.mesh.visible=false;run.coins++;sfx(1180,.09,'square',.035,1560)}}
+    if(o.type==='coin'){const u=o.mesh.userData;u.coin.rotation.y+=dt*5;o.mesh.position.y=o.y+Math.sin(animT*4+o.ph)*.1;const tw=Math.max(0,Math.sin(animT*3.2+o.ph*2));u.spark.scale.setScalar(.12+tw*tw*.95);
+      if(!o.taken&&phase==='run'&&Math.abs(o.z)<.8&&Math.abs(px-LANES[o.lane])<.95&&Math.abs(py+.9-o.y)<1.1){o.taken=true;o.mesh.visible=false;run.coins++;burst(o.mesh.position);popCoin();sfx(1319,.07,'square',.035);setTimeout(()=>sfx(1976,.16,'triangle',.045),55)}}
     else if(phase==='run'&&!run.dead&&Math.abs(o.z)<o.depth/2+.35&&Math.abs(px-LANES[o.lane])<1.15){
       const hit=o.type==='block'||(o.type==='low'&&py<.85)||(o.type==='high'&&!ducking);if(hit)crash()}
     if(o.z>14){scene.remove(o.mesh);objs.splice(i,1)}}
+  sparkMat.rotation=animT*1.6;glowMat.opacity=.6+Math.sin(animT*5)*.2;
+  for(const q of parts){if(q.life<=0)continue;q.life-=dt*2.2;q.v.y-=7*dt;q.s.position.addScaledVector(q.v,dt);q.s.material.opacity=Math.max(0,q.life);if(q.life<=0)q.s.visible=false}
   if(run){
-    const tx=LANES[run.lane];px+=(tx-px)*Math.min(1,dt*13);
-    vy-=27*dt;py+=vy*dt;if(py<0){py=0;vy=0}
+    const tx=LANES[run.lane];px+=(tx-px)*Math.min(1,dt*22);
+    vy-=32*dt;py+=vy*dt;if(py<0){py=0;vy=0}
     run.duckT-=dt;
     const sy=run.duckT>0?.55:1;rig.scale.y+=(sy-rig.scale.y)*Math.min(1,dt*20)}
   player.position.set(px,py,0);
